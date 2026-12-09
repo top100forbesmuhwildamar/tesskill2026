@@ -1,0 +1,79 @@
+---
+name: pnl-excel-model-builder
+description: Build a structured, formula-driven Profit and Loss (P&L) financial model in Microsoft Excel (.xlsx) denominated in USD with separated tabs for Assumptions/Drivers, P&L Statement, and Summary/KPIs. Use whenever the user asks to build, generate, forecast, or model a P&L, income statement, revenue and expense projection, or financial forecast in Excel.
+---
+
+# P&L Excel Model Builder
+
+Build a polished, dynamic, formula-driven Profit and Loss (P&L) financial model in Microsoft Excel (`.xlsx`) denominated in USD, organized across separated tabs so assumptions are isolated from calculations and executive outputs.
+
+## When to Use
+
+- User asks to create, build, or project a P&L statement or Income Statement.
+- User requests an Excel (`.xlsx`) financial forecast, startup/business projection, or revenue and cost model.
+- User specifies USD currency and separated worksheets for inputs, model calculations, and outputs.
+
+## Workflow
+
+### 1. Gather or Infer Core Inputs
+
+Extract available parameters from the user's prompt. If details are omitted, apply sensible industry defaults and clearly document them in the `Assumptions` tab:
+
+- **Time Horizon**: Default to 3-year monthly (36 months) rolled up into an annual summary, or 5-year annual if requested.
+- **Revenue Drivers**: Price per unit/subscription, initial customer/unit volume, monthly/annual growth rate, churn/retention rate (if recurring).
+- **COGS Drivers**: Direct cost per unit, hosting/fulfillment cost %, payment processing fee %.
+- **OpEx Drivers**: Headcount/payroll by function, Sales & Marketing (% of revenue or fixed spend), R&D, G&A (rent, software, legal, utilities).
+- **Below-the-Line Items**: Depreciation & Amortization (D&A), Interest Expense/Income, Corporate Tax Rate (default 21% US federal or user-specified rate).
+
+### 2. Structure the Workbook (Separated Tabs)
+
+Generate a single `.xlsx` workbook via Python (`openpyxl`) containing these separated tabs in logical order:
+
+1. **`Executive_Summary`**:
+   - Annual P&L roll-up table (linked dynamically via `SUM`/`SUMIFS` from the detailed P&L tab).
+   - Key Performance Indicators (KPIs): Revenue Growth %, Gross Margin %, EBITDA, EBITDA Margin %, Operating Margin %, Net Profit Margin %, and Break-Even Month/Year.
+   - Embedded `openpyxl.chart` visualizations (e.g., Revenue vs. Gross Profit vs. EBITDA bar/line chart).
+2. **`Assumptions`**:
+   - All hardcoded inputs centralized in one place, grouped into Revenue Drivers, COGS, OpEx, and Tax/Other.
+   - Color-code hardcoded input values in **blue font** (`#0000FF`) with light fill shading so users immediately see what to edit.
+   - Include a `Notes / Basis` column explaining each driver.
+3. **`PnL_Model`**:
+   - Granular period-by-period P&L statement (e.g., Months 1–36 or Years 1–5) plus Total column.
+   - Line-item hierarchy:
+     - **Revenue** (broken down by stream/tier)
+     - **Cost of Goods Sold (COGS)**
+     - **Gross Profit** (`=Revenue - COGS`) and **Gross Margin %** (`=Gross Profit / Revenue`)
+     - **Operating Expenses (OpEx)** (Payroll, Marketing, R&D, G&A)
+     - **EBITDA** (`=Gross Profit - Total OpEx`) and **EBITDA Margin %**
+     - **Depreciation & Amortization (D&A)**
+     - **EBIT (Operating Income)** (`=EBITDA - D&A`)
+     - **Interest & Taxes** (apply tax formula `=MAX(0, EBT * Tax_Rate)` so losses are not taxed)
+     - **Net Income** and **Net Margin %**
+   - Every calculated cell must use live Excel formulas (`SUM`, `IFERROR`, cell references to `Assumptions`)—never hardcode calculated outputs.
+4. **`Sensitivity`** (Optional when scenario/sensitivity analysis adds value):
+   - Two-way sensitivity matrix showing Net Income or EBITDA across varying Revenue Growth Rates and COGS/OpEx ratios.
+
+### 3. Formatting and Polish Standards
+
+- **Currency & Number Formats**:
+  - Format all USD currency rows as `$#,##0;($#,##0);"-"` (whole dollars) or `$#,##0.00;($#,##0.00);"-"` (unit prices).
+  - Format all percentage rows as `0.0%`.
+  - Format headcount/units as `#,##0`.
+- **Visual Styling**:
+  - Use a cohesive, muted corporate palette (e.g., dark navy `#1B365D` headers with bold white text, soft slate `#E8EEF5` for subtotal rows, top thin border + bottom double border on final Net Income rows).
+  - Differentiate formula cells (black font) from cross-sheet links (green font `#008000`) and hardcoded inputs (blue font `#0000FF`).
+  - Freeze panes on headers and label columns (`ws.freeze_panes`), enable gridlines, and auto-fit column widths with padding so no `###` truncation occurs.
+- **Verification**:
+  - Double-check all formula syntax (use standard English Excel functions and comma `,` separators) and verify that `Executive_Summary` totals reconcile cleanly with `PnL_Model`.
+
+### 4. Deliver Output
+
+- Execute the Python script in `google:ds_python_interpreter` to generate and save the `.xlsx` file.
+- Return the downloadable file tag followed by a concise summary of the tabs, key assumptions used, and headline financial metrics.
+
+## Gotchas
+
+- **Never hardcode calculated cells**: All subtotals, margins, growth rates, and annual roll-ups must be dynamic Excel formulas referencing `Assumptions` or `PnL_Model`.
+- **Avoid negative tax on losses**: Always wrap tax calculations in `=MAX(0, EBT * Tax_Rate)` so periods with negative earnings before tax record `$0` tax rather than a phantom tax credit.
+- **Prevent division-by-zero errors**: Wrap margin and growth formulas in `=IFERROR(..., 0)`.
+- **Formula separator consistency**: Always write standard US-locale comma `,` delimiters in `openpyxl` formulas (`=SUM(B5:M5)`), as Excel automatically translates them to the user's regional settings upon opening.
